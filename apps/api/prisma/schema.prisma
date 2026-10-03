@@ -484,6 +484,16 @@ model RoomTypeStayDiscountRule {
 
 // ── System Settings ───────────────────────────────────────────────────────────
 
+model HousekeepingReport {
+  taskId String @id
+  roomId String
+  phase String
+  occurredAt DateTime
+  report Json
+  @@index([roomId, occurredAt])
+  @@map("housekeeping_reports")
+}
+
 model SystemSetting {
   key       String   @id
   value     String

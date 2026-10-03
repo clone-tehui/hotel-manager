@@ -56,6 +56,36 @@ function RoomsPageContent() {
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [editTarget, setEditTarget] = useState<any>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [cleaning, setCleaning] = useState<Record<string, any>>({});
+  const [cleaningError, setCleaningError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const result = await api.get('/housekeeping-details/operations');
+        if (active) {
+          setCleaning(Object.fromEntries(result.data.map((item: any) => [item.roomId, item])));
+          setCleaningError(false);
+        }
+      } catch {
+        if (active) setCleaningError(true);
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 5000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+
+  function cleaningLabel(roomId: string) {
+    if (cleaningError) return 'Chưa xác nhận đồng bộ dọn';
+    const current = cleaning[roomId];
+    if (!current) return 'Đang tải trạng thái dọn';
+    if (current.guestInHouse) return 'Khách đã vô';
+    if (current.phase === 'IN_PROGRESS' && current.occurredAt && new Date(current.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })) return 'Đang dọn';
+    if (current.cleanedToday) return current.phase === 'APPROVED' ? 'Hôm nay đã dọn · đã duyệt' : 'Hôm nay đã dọn · chờ duyệt';
+    return 'Hôm nay chưa dọn';
+  }
 
   useEffect(() => {
     setStatusFilter(searchParams.get('status') ?? '');
@@ -241,7 +271,7 @@ function RoomsPageContent() {
                   <TableCell><Typography variant="body2">{room.roomType?.name}</Typography></TableCell>
                   <TableCell>{formatCurrency(room.price)}</TableCell>
                   <TableCell>{formatCurrency(room.discountablePrice)}</TableCell>
-                  <TableCell><StatusChip status={room.status} /></TableCell>
+                  <TableCell><StatusChip status={room.status} /><Typography variant="caption" display="block" color={cleaningError ? 'error' : 'text.secondary'}>{cleaningLabel(room.id)}</Typography></TableCell>
                   <TableCell>
                     <Chip label={room.isActive ? 'Active' : 'Inactive'} color={room.isActive ? 'success' : 'default'} size="small" onClick={canManageAssets ? () => handleToggleActive(room) : undefined} sx={{ cursor: canManageAssets ? 'pointer' : 'default' }} />
                   </TableCell>
@@ -281,7 +311,7 @@ function RoomsPageContent() {
                     <Typography variant="caption" color="text.secondary">{room.building?.name ?? '—'} · Tầng {room.floor ?? '—'}</Typography>
                     <Typography variant="caption" display="block" color="text.secondary">Giá bán: {formatCurrency(room.price)} · Giá giảm: {formatCurrency(room.discountablePrice)}</Typography>
                   </Box>
-                  <StatusChip status={room.status} />
+                  <Box><StatusChip status={room.status} /><Typography variant="caption" display="block" color={cleaningError ? 'error' : 'text.secondary'}>{cleaningLabel(room.id)}</Typography></Box>
                 </Stack>
                 <Stack direction="row" flexWrap="wrap" gap={1}>
                   <Chip label={room.isActive ? 'Đang khai thác' : 'Tạm ngừng'} color={room.isActive ? 'success' : 'default'} size="small" onClick={canManageAssets ? () => handleToggleActive(room) : undefined} />
