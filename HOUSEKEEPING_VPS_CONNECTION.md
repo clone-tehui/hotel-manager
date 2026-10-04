@@ -1,5 +1,11 @@
 # Housekeeping VPS connection — October 3, 2026
 
+## Cross-project handoff — October 4, 2026, 22:35 ICT
+
+PMS commits `2dc419e`, `3e2c688`, and `f0ecb29` add Housekeeping report/status support, its report migration, and bedroom metadata for cleaning scores. PMS booking/check-in/check-out remains authoritative. Both canonical shared Obsidian project notes have been updated without credentials or guest data.
+
+Housekeeping-only commits `10364ee`, `6b5a4cb`, and `b350221` deliver the compact dashboard, current-guest checkout display, and next-checkout cleaning availability. Deployed API/web image: `20261004-next-clean`; 37 API fixture tests passed and live dashboard labels/actions were inspected. This is not a new full PMS acceptance run. No PMS or n8n deployment was performed for these dashboard/availability fixes.
+
 ## Verified state on October 3, 2026
 
 The existing PMS VPS source was selectively extended with `housekeeping-sync`, the restricted integration-key guard, and stable signed webhook envelope/retry IDs. The reservation service and Prisma schema retained their original VPS checksums; this is not a wholesale replacement from GitHub. The new PMS API image is `hotel-manager-api:housekeeping-20261003`. Both PMS and Housekeeping API health checks pass; Housekeeping has 109 mirrored rooms and HEALTHY sync.
