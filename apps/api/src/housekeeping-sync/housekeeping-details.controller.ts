@@ -20,6 +20,16 @@ class CleaningReportDto {
 export class HousekeepingDetailsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Get('rooms/:id/bedrooms')
+  @UseGuards(ApiKeyGuard)
+  @ApiKeyScope('housekeeping:rooms:read')
+  async bedrooms(@Param('id') id: string) {
+    const room = await this.prisma.room.findFirst({ where: { id, deletedAt: null, isActive: true }, select: { id: true, roomType: { select: { name: true } } } });
+    if (!room) throw new NotFoundException('ROOM_NOT_FOUND');
+    const match = room.roomType?.name.trim().match(/(?:^|\s)([1-5])\s*(?:PN|phòng\s*ngủ|bedrooms?)(?=$|\s|[(),;/-])/i);
+    return { ok: true, data: { roomId: room.id, bedroomCount: match ? Number(match[1]) : null } };
+  }
+
   @Get('stays/:id/lost-found-context')
   @UseGuards(ApiKeyGuard)
   @ApiKeyScope('housekeeping:reservations:read')
