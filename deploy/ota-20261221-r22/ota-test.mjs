@@ -1,0 +1,34 @@
+import {mkdtempSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {OtaStore} from './store.mjs';
+import {SyncWorker} from './main-reader.mjs';
+import {createOtaServer} from './controller.mjs';
+const store=new OtaStore(mkdtempSync('/tmp/replay-')+'/state.sqlite');
+const rooms=[{id:'a',propertyId:'A',active:true},{id:'b',propertyId:'B',active:true}];
+const bookings=Array.from({length:12052},(_,i)=>({id:String(i),externalCode:String(i),roomId:i<180?'a':'b',channel:'main',guestName:'test',checkInDate:'2026-01-01',checkOutDate:'2026-01-02',updatedAt:'2025-10-01'}));
+const snapshot={rooms,bookings,complete:true,proof:{stamp:'x'}};
+let mode='full';
+const w=new SyncWorker(store,{sourceId:'pms',snapshot:async last=>mode==='same'&&last?{unchanged:true}:snapshot});
+for (const step of ['full','same','changed','removed']){
+ mode=step;
+ if(step==='changed') bookings[0].guestName='changed';
+ if(step==='removed') bookings.pop();
+ let start=process.cpuUsage();
+ assert(await w.tick());const cpu=process.cpuUsage(start);
+ console.log(step,Math.round((cpu.user+cpu.system)/1000),store.health().sequence);
+}
+assert.equal(store.list(['A']).length,180);
+assert.equal(store.list(['B']).length,11871);
+assert.equal(store.list(['A'])[0].version,4);
+let auths=0,reads=0;
+const list=store.list.bind(store);store.list=(p)=>{reads++;return list(p)};
+const server=createOtaServer({store,auth:async headers=>{auths++;return {id:headers.actor,properties:[headers.actor]}}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const get=async(actor)=>{const r=await fetch('http://127.0.0.1:'+server.address().port+'/ota/api/bookings',{headers:{actor}});assert.equal(r.status,200);return (await r.json()).data};
+const start=Date.now();await Promise.all(Array.from({length:50},async()=>assert.equal((await get('A')).length,180)));
+console.log('50 parallel ms',Date.now()-start,'auths',auths,'renders',reads);
+assert.equal(auths,50);assert.equal(reads,1);
+assert.deepEqual(await get('none'),[]);
+await get('A');bookings[0].guestName='after';await w.tick();
+assert.equal((await get('A'))[0].guestName,'after');
+server.closeAllConnections();server.close();store.close();

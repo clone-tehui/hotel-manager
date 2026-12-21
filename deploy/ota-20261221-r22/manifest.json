@@ -1,0 +1,17 @@
+{
+  "id": "sha256:52c8f91d14fde5a2209568f0151b089b61fc4749c73ea46ba93b38b2d456690a",
+  "old": "sha256:dc280ca1852a3ec66e46a6719d523ca4af319f1a2e3ce2e75283e2a92def15fa",
+  "hashes": {
+    "main-reader.mjs": "64497f60ba6f528a4dfc5fc28642edcefca502d6ca19ef571224e6b1d2b7d951",
+    "controller.mjs": "36f6ad0674a69de001cbab3134e381f0f7447cba3af9c032bff90758e942f204",
+    "store.mjs": "8dfb8002668c36c233e8021cbaa40f9a57b26eddc42965f129c22c35dade86ca",
+    "server.mjs": "ad12ee7ffd90b825db85b7ef71927b2fab4ae0ac16f8bb7c75913f845fe16365"
+  },
+  "tag": "chihome-ota-ram:20261221-r22",
+  "inputs": {
+    "main-reader.mjs": "845b9bd3380550d1d126bddc5b92364866969eb321b75cf6f0c3a90072554754",
+    "controller.mjs": "522411ab9ce2b95c1ece87ae78acd0da938d30561ee677cab2070b60aef16a11",
+    "store.mjs": "9f1d6d613ef28c4cb5e227e4cbdf623854a4b7b1f905c1e5127cab42dafda356",
+    "server.mjs": "5a1a12f1a3134a78ad25774e32ba60a051feefce202ff1fc993e37982dce1965"
+  }
+}
