@@ -1,0 +1,20 @@
+--- a/dist/src/timeline/timeline.service.js
++++ b/dist/src/timeline/timeline.service.js
+@@ -56,2 +56,4 @@
+     });
++// Cache only deterministic timestamp labels, never booking or guest data.
++const hotelLabels = new Map();
+ function formatHotelDateTime(value) {
+@@ -62,5 +64,11 @@
+         return null;
++    const stamp = date.getTime();
++    const cached = hotelLabels.get(stamp);
++    if (cached !== undefined) return cached;
+     const parts = hotelDateTimeFormatter.formatToParts(date);
+     const pick = (type) => parts.find((part) => part.type === type)?.value ?? '';
+-    return `${pick('hour')}:${pick('minute')} ${pick('day')}/${pick('month')}/${pick('year')}`;
++    const label = `${pick('hour')}:${pick('minute')} ${pick('day')}/${pick('month')}/${pick('year')}`;
++    if (hotelLabels.size >= 4096) hotelLabels.clear();
++    hotelLabels.set(stamp, label);
++    return label;
+ }

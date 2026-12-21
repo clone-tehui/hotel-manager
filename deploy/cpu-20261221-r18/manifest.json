@@ -1,0 +1,10 @@
+{
+  "from": "sha256:24afd007f167224487b61738ee206764578c0fe3533a6b9f131b4f95cde11f28",
+  "id": "sha256:52a983622229be5884892a1accbc1846087280c4f479b35a0738de1cdd4adc22",
+  "hashes": {
+    "dist/src/timeline/timeline.service.js": "8aefca3fd70d82efb7aa89cb553acf44fa7b5b838b4c0477a0ef1925b57e3ed0"
+  },
+  "input": {
+    "dist/src/timeline/timeline.service.js": "98438d1c2269ede82fe79c6b6f6e9425d92ab6d1fac2b8fde46c7052c3f8e286"
+  }
+}

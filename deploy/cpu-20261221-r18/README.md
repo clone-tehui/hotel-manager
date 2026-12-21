@@ -1,0 +1,1 @@
+Apply production.patch to /app on the exact base in manifest.json. Verify file digests before and after. Run node - p test < bench.cjs inside an isolated disposable container with /tmp tmpfs, no mounts and network disabled. Compare output digest with base. Cache contains timestamp labels only. No reservation records are cached.

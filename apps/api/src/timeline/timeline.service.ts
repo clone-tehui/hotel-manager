@@ -42,15 +42,23 @@ const hotelDateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
     year: 'numeric',
   });
 
+// Cache only deterministic timestamp labels, never booking or guest data.
+const hotelLabels = new Map<number, string>();
 function formatHotelDateTime(value: string | Date | null | undefined): string | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;
 
+  const stamp = date.getTime();
+  const cached = hotelLabels.get(stamp);
+  if (cached !== undefined) return cached;
   const parts = hotelDateTimeFormatter.formatToParts(date);
 
   const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-  return `${pick('hour')}:${pick('minute')} ${pick('day')}/${pick('month')}/${pick('year')}`;
+  const label = `${pick('hour')}:${pick('minute')} ${pick('day')}/${pick('month')}/${pick('year')}`;
+  if (hotelLabels.size >= 4096) hotelLabels.clear();
+  hotelLabels.set(stamp, label);
+  return label;
 }
 
 @Injectable()
