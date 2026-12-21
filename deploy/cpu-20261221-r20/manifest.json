@@ -1,0 +1,16 @@
+{
+  "from": "sha256:52a983622229be5884892a1accbc1846087280c4f479b35a0738de1cdd4adc22",
+  "id": "sha256:1ad84cde9c8d38c46b804d0219d227b3c1f84143031ff5b046f911e3c7ae4a6a",
+  "hashes": {
+    "dist/src/housekeeping-sync/room-indicators.controller.js": "b4961ac8572230dd714c7a6852a829620e9e46759135a27d5f78ba87d6530ac1",
+    "dist/src/reservations/reservations.service.js": "0de5f0256164a03bcb06404c16d4e172c461a03f54b756c1a01963837980138c",
+    "dist/src/reservations/reservation-actions.service.js": "d01055eec23b86c074afc49984b1460578fb93913a19a1073f39524c1570eb7f",
+    "dist/src/rooms/monthly-costs.js": "a61fdc310e73ad95384de24ffdb5d8f9ac5367cb664166494a7d31349d0ea794"
+  },
+  "input": {
+    "dist/src/housekeeping-sync/room-indicators.controller.js": "960a524a1af78f170a7c10a35bedf22dcd513b0713fc34fbfad171f61cb6a553",
+    "dist/src/reservations/reservations.service.js": "9ef6c490e39d34e46eeb8d70dc7e2dbb4589dbdc33244efe6988f7b6f29e8870",
+    "dist/src/reservations/reservation-actions.service.js": "8d7548b2fe0db28cbae14f92575b00eaf261c816a508116bc472543f801eaa25",
+    "dist/src/rooms/monthly-costs.js": "3902db3e13523c1656d6ea083c5cd0b04667611f4edbfc28344ba24e9ffe1243"
+  }
+}

@@ -122,12 +122,7 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
-function formatHotelDateTime(value: string | Date | null | undefined): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  const parts = new Intl.DateTimeFormat('vi-VN', {
+const hotelDateFormatter = new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour12: false,
     hour: '2-digit',
@@ -135,7 +130,13 @@ function formatHotelDateTime(value: string | Date | null | undefined): string | 
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).formatToParts(date);
+  });
+function formatHotelDateTime(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = hotelDateFormatter.formatToParts(date);
 
   const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
   return `${pick('hour')}:${pick('minute')} ${pick('day')}/${pick('month')}/${pick('year')}`;

@@ -1,0 +1,121 @@
+--- a/dist/src/housekeeping-sync/room-indicators.controller.js
++++ b/dist/src/housekeeping-sync/room-indicators.controller.js
+@@ -39,5 +39,6 @@
+         const crew = require('./cleaning-evidence.cjs');
++        const items=new Map();
++        for(const item of snapshot?.data || []) items.set(item?.roomId,items.has(item?.roomId)?undefined:item);
+         return {ok:true, observedAt:raw.observedAt, data:rooms.map(room => {
+-            const matches = snapshot?.data.filter(item => item?.roomId === room.id) || [];
+-            const item = matches.length === 1 ? matches[0] : undefined;
++            const item=items.get(room.id);
+             const row = {roomId:room.id,state:(0, room_indicator_state_1.roomIndicatorState)(room.id,room.reservations,item,snapshot?.observedAt,now,departures.get(room.id))};
+@@ -68,21 +69,28 @@
+         const observedAt = new Date().toISOString();
+-        const rooms = await this.prisma.room.findMany({
+-            where: { isActive: true, deletedAt: null },
+-            select: { id: true, reservations: {
+-                    where: { deletedAt: null, OR: [{ status: 'IN_HOUSE' }, { actualCheckIn: { not: null } }, { actualCheckOut: { not: null } }] },
+-                    select: { id: true, status: true, actualCheckIn: true, actualCheckOut: true },
+-                } },
+-        });
+-        const moves = await this.prisma.reservationLog.findMany({
+-            where: { action: 'ROOM_CHANGED', reservation: { actualCheckIn: { not: null } } },
+-            select: { oldValue: true, createdAt: true, reservation: { select: { actualCheckIn: true, actualCheckOut: true } } },
+-        });
+-        const departures = new Map();
+-        for (const move of moves) {
+-            const roomId = move.oldValue?.roomId;
+-            if (roomId && move.reservation.actualCheckIn <= move.createdAt
+-                && (!move.reservation.actualCheckOut || move.reservation.actualCheckOut >= move.createdAt)
+-                && (!departures.has(roomId) || departures.get(roomId) < move.createdAt))
+-                departures.set(roomId, move.createdAt);
++        // Retain occupied stays, future arrivals, and two witnesses for each latest/tie rule.
++        const rows = await this.prisma.$queryRawUnsafe(`SELECT r.id AS room_id,s.id,s.status::text AS status,s."actualCheckIn",s."actualCheckOut"
++FROM rooms r LEFT JOIN LATERAL (
++ (SELECT id,status,"actualCheckIn","actualCheckOut" FROM reservations WHERE "roomId"=r.id AND "deletedAt" IS NULL AND status='IN_HOUSE')
++ UNION ALL
++ (SELECT id,status,"actualCheckIn","actualCheckOut" FROM reservations WHERE "roomId"=r.id AND "deletedAt" IS NULL AND "actualCheckIn" IS NOT NULL AND "actualCheckIn" <= $1::timestamp ORDER BY "actualCheckIn" DESC LIMIT 2)
++ UNION ALL
++ (SELECT id,status,"actualCheckIn","actualCheckOut" FROM reservations WHERE "roomId"=r.id AND "deletedAt" IS NULL AND "actualCheckIn" > $1::timestamp)
++ UNION ALL
++ (SELECT id,status,"actualCheckIn","actualCheckOut" FROM reservations WHERE "roomId"=r.id AND "deletedAt" IS NULL AND "actualCheckOut" IS NOT NULL ORDER BY "actualCheckOut" DESC LIMIT 2)
++ UNION ALL
++ (SELECT id,status,"actualCheckIn","actualCheckOut" FROM reservations WHERE "roomId"=r.id AND "deletedAt" IS NULL AND status='CHECKED_OUT' AND "actualCheckOut" IS NOT NULL ORDER BY "actualCheckOut" DESC LIMIT 2)
++) s ON TRUE WHERE r."isActive" AND r."deletedAt" IS NULL
++`,new Date(observedAt));
++        const byRoom=new Map();
++        for(const {room_id,...stay} of rows){
++            if(!byRoom.has(room_id)) byRoom.set(room_id,new Map());
++            if(stay.id!=null) byRoom.get(room_id).set(stay.id,stay);
+         }
++        const rooms=Array.from(byRoom,([id,stays])=>({id,reservations:[...stays.values()]}));
++        const moves=await this.prisma.$queryRawUnsafe(`SELECT l."oldValue"->>'roomId' AS id,max(l."createdAt") AS at
++            FROM reservation_logs l JOIN reservations r ON r.id=l."reservationId"
++            WHERE l.action='ROOM_CHANGED' AND jsonb_typeof(l."oldValue"->'roomId')='string'
++            AND r."actualCheckIn"<=l."createdAt" AND (r."actualCheckOut" IS NULL OR r."actualCheckOut">=l."createdAt")
++            GROUP BY 1`);
++        const departures=new Map(moves.filter(m=>m.id).map(m=>[m.id,m.at]));
+         return {snapshot, rooms, departures, observedAt};
+--- a/dist/src/reservations/reservations.service.js
++++ b/dist/src/reservations/reservations.service.js
+@@ -120,9 +120,3 @@
+ }
+-function formatHotelDateTime(value) {
+-    if (!value)
+-        return null;
+-    const date = value instanceof Date ? value : new Date(value);
+-    if (Number.isNaN(date.getTime()))
+-        return null;
+-    const parts = new Intl.DateTimeFormat('vi-VN', {
++const hotelDateFormatter = new Intl.DateTimeFormat('vi-VN', {
+         timeZone: 'Asia/Ho_Chi_Minh',
+@@ -134,3 +128,10 @@
+         year: 'numeric',
+-    }).formatToParts(date);
++    });
++function formatHotelDateTime(value) {
++    if (!value)
++        return null;
++    const date = value instanceof Date ? value : new Date(value);
++    if (Number.isNaN(date.getTime()))
++        return null;
++    const parts = hotelDateFormatter.formatToParts(date);
+     const pick = (type) => parts.find((part) => part.type === type)?.value ?? '';
+--- a/dist/src/reservations/reservation-actions.service.js
++++ b/dist/src/reservations/reservation-actions.service.js
+@@ -60,9 +60,3 @@
+ }
+-function formatHotelDateTime(value) {
+-    if (!value)
+-        return null;
+-    const date = value instanceof Date ? value : new Date(value);
+-    if (Number.isNaN(date.getTime()))
+-        return null;
+-    const parts = new Intl.DateTimeFormat('vi-VN', {
++const hotelDateFormatter = new Intl.DateTimeFormat('vi-VN', {
+         timeZone: 'Asia/Ho_Chi_Minh',
+@@ -74,3 +68,10 @@
+         year: 'numeric',
+-    }).formatToParts(date);
++    });
++function formatHotelDateTime(value) {
++    if (!value)
++        return null;
++    const date = value instanceof Date ? value : new Date(value);
++    if (Number.isNaN(date.getTime()))
++        return null;
++    const parts = hotelDateFormatter.formatToParts(date);
+     const pick = (type) => parts.find((part) => part.type === type)?.value ?? '';
+--- a/dist/src/rooms/monthly-costs.js
++++ b/dist/src/rooms/monthly-costs.js
+@@ -37,2 +37,10 @@
+  const month=vnMonth(now);
++ // Only skip an empty pass. Writers still lock and recheck below.
++ const pending=await prisma.$queryRawUnsafe(`SELECT r.id,p.month AS "sourceMonth",p.amount::text
++   FROM rooms r
++   JOIN LATERAL (SELECT month,amount FROM room_monthly_costs WHERE room_id=r.id AND month<$1 ORDER BY month DESC LIMIT 1) p ON TRUE
++   WHERE r."deletedAt" IS NULL AND p.amount IS NOT NULL
++    AND NOT EXISTS(SELECT 1 FROM room_monthly_costs c WHERE c.room_id=r.id AND c.month=$1)
++   LIMIT 1`,month);
++ if(!pending.length)return {month,inherited:0};
+  return prisma.$transaction(async tx=>{
