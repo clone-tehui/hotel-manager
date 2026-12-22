@@ -350,7 +350,18 @@ export class DashboardService {
     const revenueCurrentQuarter = sumRecognisedRevenue(reservations, currentQuarterRange.start, currentQuarterRange.end);
     const revenuePreviousQuarter = sumRecognisedRevenue(reservations, previousQuarterRange.start, previousQuarterRange.end);
     const revenueCurrentYear = sumRecognisedRevenue(reservations, currentYearRange.start, currentYearRange.end);
-    const revenuePreviousYear = sumRecognisedRevenue(reservations, previousYearRange.start, previousYearRange.end);
+    // The list above starts at trendStart, so it does not hold the whole previous year.
+    const previousYearStays = await this.prisma.reservation.findMany({
+      where: {
+        deletedAt: null,
+        status: { in: NON_CANCELLED_STATUSES },
+        room: { is: { status: { not: RoomStatus.MAINTENANCE } } },
+        checkInDate: { lt: previousYearRange.end },
+        checkOutDate: { gte: previousYearRange.start },
+      },
+      select: { checkInDate: true, checkOutDate: true, totalAmount: true, monthlyRate: true },
+    });
+    const revenuePreviousYear = sumRecognisedRevenue(previousYearStays, previousYearRange.start, previousYearRange.end);
 
     const monthlyRevenueTrend = Array.from({ length: 12 }, (_, index) => {
       const monthDate = vnDate(vnToday.year, vnToday.month, 1, 0, 0, 0);

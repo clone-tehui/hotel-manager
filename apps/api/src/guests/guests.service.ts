@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGuestDto } from './dto/create-guest.dto';
@@ -60,11 +61,29 @@ export class GuestsService {
   }
 
   async create(dto: CreateGuestDto) {
-    if (dto.idNumber) {
-      const exists = await this.prisma.guest.findUnique({ where: { idNumber: dto.idNumber } });
-      if (exists) throw new ConflictException(`CMND/Hộ chiếu "${dto.idNumber}" đã được đăng ký`);
-    }
-    return this.prisma.guest.create({ data: dto });
+    return this.prisma.$transaction(async (tx) => {
+      const retry = await this.findUnusedRetry(tx, dto);
+      if (dto.idNumber) {
+        const exists = await tx.guest.findUnique({ where: { idNumber: dto.idNumber } });
+        if (exists && exists.id !== retry?.id)
+          throw new ConflictException(`CMND/Hộ chiếu "${dto.idNumber}" đã được đăng ký`);
+      }
+      return retry ? tx.guest.update({ where: { id: retry.id }, data: dto }) : tx.guest.create({ data: dto });
+    });
+  }
+  // The booking form creates the guest before the booking. When the booking fails and staff save
+  // again, reuse the profile made moments ago that no booking uses. Placeholder phones are skipped.
+  private async findUnusedRetry(tx: Prisma.TransactionClient, dto: CreateGuestDto) {
+    const fullName = String(dto.fullName ?? '').trim();
+    const phone = String(dto.phone ?? '').trim();
+    if (!fullName || phone.replace(/\D/g, '').length < 9)
+      return null;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'guest-create:' + phone + ':' + fullName.toLowerCase()}, 0))`;
+    const found = await tx.guest.findFirst({
+      where: { phone: dto.phone, fullName: dto.fullName, createdAt: { gte: new Date(Date.now() - 120000) }, reservationGuests: { none: {} } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return found && (!found.idNumber || !dto.idNumber || found.idNumber === dto.idNumber) ? found : null;
   }
 
   async update(id: string, dto: UpdateGuestDto) {
