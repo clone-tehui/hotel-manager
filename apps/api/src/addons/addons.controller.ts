@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req, ServiceUnavailableException, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AddonOrderStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -140,11 +140,12 @@ export class SepayWebhookController {
     @Headers('x-api-key') apiKey?: string,
     @Headers('authorization') authorization?: string,
   ) {
-    const expected = process.env.SEPAY_WEBHOOK_SECRET;
+    const expected = String(process.env.SEPAY_WEBHOOK_SECRET || '').trim();
+    if (!expected) throw new ServiceUnavailableException('SePay chưa được cấu hình');
     const authValue = String(authorization || '').trim();
     const authToken = authValue.replace(/^(bearer|apikey|api-key|token)\s+/i, '').trim();
     const candidates = [secret, apiKey, authValue, authToken].map((value) => String(value || '').trim()).filter(Boolean);
-    if (expected && !candidates.includes(expected)) throw new UnauthorizedException('Webhook secret không hợp lệ');
+    if (!candidates.includes(expected)) throw new UnauthorizedException('Webhook secret không hợp lệ');
     return this.service.handleSepayWebhook(body);
   }
 }
