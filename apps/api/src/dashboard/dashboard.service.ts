@@ -364,8 +364,7 @@ export class DashboardService {
     const revenuePreviousYear = sumRecognisedRevenue(previousYearStays, previousYearRange.start, previousYearRange.end);
 
     const monthlyRevenueTrend = Array.from({ length: 12 }, (_, index) => {
-      const monthDate = vnDate(vnToday.year, vnToday.month, 1, 0, 0, 0);
-      monthDate.setUTCMonth(monthDate.getUTCMonth() - (11 - index));
+      const monthDate = vnDate(vnToday.year, vnToday.month - (11 - index), 1, 0, 0, 0);
       const parts = getVnParts(monthDate);
       const range = getMonthRangeVn(parts.year, parts.month);
       return {
