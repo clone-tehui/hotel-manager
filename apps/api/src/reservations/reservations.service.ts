@@ -673,6 +673,24 @@ export class ReservationsService {
       data.totalNights = calcNights(checkIn.toISOString(), checkOut.toISOString());
       data.totalAmount = price * data.totalNights - discount;
     }
+    else if (typeof dto.discountAmount === 'number' && dto.discountAmount !== Number(existing.discountAmount)) {
+      const open = ['PENDING', 'BOOKED', 'PENDING_CHECKIN', 'IN_HOUSE'];
+      const nightlyStay = existing.monthlyRate == null && Number.isInteger(existing.totalNights) && existing.totalNights > 0;
+      const unpaid = Array.isArray(existing.payments) && existing.payments.length === 0
+        && Number(existing.depositAmount) === 0 && (dto.depositAmount === undefined || dto.depositAmount === 0);
+      if (nightlyStay && unpaid && open.includes(existing.status) && open.includes(targetStatus)
+        && !existing.actualCheckOut && !dto.actualCheckOut) {
+        // Preserve custom totals, dates, stay length and payment history. Decimal(12, 2).
+        const gross = Math.round(Number(existing.pricePerNight) * 100) * existing.totalNights;
+        const previous = Math.round(Number(existing.discountAmount) * 100);
+        const discount = Math.round(dto.discountAmount * 100);
+        if (Number.isSafeInteger(gross) && gross - previous === Math.round(Number(existing.totalAmount) * 100)
+          && previous >= 0 && previous <= gross && discount >= 0 && discount <= gross
+          && discount / 100 === dto.discountAmount && gross - discount <= 999999999999) {
+          data.totalAmount = (gross - discount) / 100;
+        }
+      }
+    }
 
     return tx.reservation.update({
       where: { id },
